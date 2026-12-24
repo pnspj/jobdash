@@ -20,18 +20,21 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - name: Enable auto-merge for patch and minor updates
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+      # Read the update types from Dependabot's commit metadata. This repository only
+      # allows GitHub's own actions, so dependabot/fetch-metadata can't be used here.
+      - name: Enable auto-merge for patch and minor updates only
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge "$PR_URL" --auto --squash
-      - name: Leave major updates for review
-        if: steps.metadata.outputs.update-type != 'version-update:semver-patch' && steps.metadata.outputs.update-type != 'version-update:semver-minor'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge "$PR_URL" --disable-auto || true
+        run: |
+          types=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/commits" --jq '.[].commit.message' \
+            | sed -n 's/^ *update-type: *//p' | sort -u)
+          echo "Update types: ${types:-none}"
+          if [ -n "${types}" ] && ! printf '%s\n' "${types}" | grep -qvE '^version-update:semver-(patch|minor)$'; then
+            gh pr merge "${PR_URL}" --auto --squash
+          else
+            echo "Not a patch or minor update; leaving it for review."
+            gh pr merge "${PR_URL}" --disable-auto || true
+          fi
