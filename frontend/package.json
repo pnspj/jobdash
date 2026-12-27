@@ -18,7 +18,7 @@
     "@holiday-jp/holiday_jp": "^2.5.2",
     "@jobdash/shared": "^0.1.0",
     "@tanstack/react-query": "^5.108.9",
-    "docx": "^9.19.0",
+    "docx": "^9.20.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
